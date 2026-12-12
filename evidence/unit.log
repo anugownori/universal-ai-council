@@ -1,0 +1,13 @@
+test_bad_id (test_bridge.Test.test_bad_id) ... ok
+test_evidence (test_bridge.Test.test_evidence) ... ok
+test_extra_args (test_bridge.Test.test_extra_args) ... ok
+test_initialize (test_bridge.Test.test_initialize) ... ok
+test_no_approval_tool (test_bridge.Test.test_no_approval_tool) ... ok
+test_stdio (test_bridge.Test.test_stdio) ... ok
+test_task_budget (test_bridge.Test.test_task_budget) ... ok
+test_tools (test_bridge.Test.test_tools) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.586s
+
+OK

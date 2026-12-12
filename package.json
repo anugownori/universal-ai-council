@@ -1,0 +1,1 @@
+{"name":"universal-ai-council-local","version":"0.1.0","private":true,"dependencies":{"node-llama-cpp":"3.22.4"},"scripts":{"models":"node models.mjs"}}

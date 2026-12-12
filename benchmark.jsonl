@@ -1,0 +1,2 @@
+{"mode": "Quick", "status": "complete", "wall_seconds": 2.0, "calls": 1, "output_tokens": 10, "contains_expected_number": true, "answer": "13 times 7 is 91."}
+{"mode": "Council", "status": "complete", "wall_seconds": 14.1, "calls": 5, "output_tokens": 194, "contains_expected_number": true, "answer": "The independent solution is to multiply 13 by 7 directly: 13 * 7 = 91. To check, we can multiply 13 by 7 again: 13 * 7 = 91."}

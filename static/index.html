@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Universal AI Council</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <link rel="manifest" href="/static/app.webmanifest" />
+    <link rel="icon" href="/static/logo.svg" />
+  </head>
+  <body>
+    <aside id="left"></aside>
+    <main>
+      <header id="top"></header>
+      <section id="room"></section>
+      <div id="compose">
+        <div class="box">
+          <textarea
+            id="goal"
+            maxlength="4000"
+            rows="3"
+            placeholder="Ask the Council anything…"
+            aria-label="Your request"
+          ></textarea>
+          <div class="row">
+            <button data-a="attach" title="Add text file" class="icon">
+              <i>plus</i></button
+            ><select id="mode" aria-label="Operating mode">
+              <option>Council</option>
+              <option>Quick</option>
+              <option>Smart</option>
+              <option>Builder</option>
+              <option>Private</option></select
+            ><span class="flex"></span
+            ><span class="budget"><i>shield-check</i> ₹0 mode</span
+            ><button id="send" data-a="send" aria-label="Send">
+              <i>arrow-up</i>
+            </button>
+          </div>
+        </div>
+        <footer>
+          AI responses can be inaccurate. Verify important information.
+        </footer>
+      </div>
+    </main>
+    <aside id="right"></aside>
+    <dialog id="modal"></dialog>
+    <div id="notice" hidden></div>
+    <input
+      type="file"
+      id="upload"
+      hidden
+      accept=".txt,.py,.js,.md,.json,.html,.css"
+    />
+    <script src="/static/app.js"></script>
+  </body>
+</html>

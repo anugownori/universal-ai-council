@@ -1,0 +1,12 @@
+__pycache__/
+*.db*
+*.gguf
+node_modules/
+.env
+.venv/
+*.zip
+desktop.png
+
+.vercel/
+dist/
+.env.*
