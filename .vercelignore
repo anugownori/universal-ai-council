@@ -1,0 +1,10 @@
+*
+!web/
+!web/build.mjs
+!web/browser.js
+!web/package*.json
+!static/
+!static/**
+!vercel.json
+!font-license
+!icon-license

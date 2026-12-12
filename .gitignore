@@ -10,3 +10,5 @@ desktop.png
 .vercel/
 dist/
 .env.*
+.vercel
+.env*
