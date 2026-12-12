@@ -1,4 +1,6 @@
 import fs from "node:fs";
+import { execFileSync } from "node:child_process";
+execFileSync(process.execPath, ["--test","web/providers.test.mjs"], {stdio:"inherit"});
 import { build } from "esbuild";
 fs.mkdirSync("dist/static", { recursive: true });
 fs.cpSync("static", "dist/static", { recursive: true });
@@ -19,7 +21,7 @@ function splice(a, b, v) {
 splice(
   "async function api(",
   "function welcome()",
-  fs.readFileSync("web/browser.js", "utf8"),
+  fs.readFileSync("web/browser.js", "utf8")+"\n"+fs.readFileSync("web/providers.js","utf8"),
 );
 splice(
   '  let r = await fetch("/api/state")',
@@ -29,32 +31,34 @@ splice(
 splice(
   '  if (a === "account")',
   '  if (a === "delete")',
-  `if(["account","settings"].includes(a))return popup("On-device workspace","<p>Projects are stored only in this browser. Export before clearing site data or changing domains. Keep this tab open during inference. Accounts, Docker and MCP require the local server edition.</p>"+btn("audit","history","Activity log")+btn("delete","trash","Delete current project"))`,
+  '  if(await providerAction(a,v))return;',
 );
 splice(
   '  if (a === "mcp")',
   '  if (a === "agent")',
-  `if(["mcp","connect"].includes(a))return popup("Browser models","<p>Local CPU inference using WebAssembly. The first request downloads model weights from Hugging Face. Prompts stay in this tab. Allow about 760 MB of storage for both models. For low-memory devices, use Quick.</p>"+Object.keys(urls).map(k=>d.models[k]?btn("agent:"+k,"orbit",label(k)):btn("enable:"+k,"plus","Enable "+label(k))).join("")) 
-if(a==="enable")await api("enable",{key:v})`,
+  '  if(a==="enable")await api("enable",{key:v});',
 );
 s = s
   .replace(
     'btn("mcp", "blocks", "MCP integrations")',
-    'btn("connect","blocks","Browser models")',
+    'btn("connect","blocks","AI connections")',
   )
-  .replace("Guest workspace", "On this device")
+  .replace("Guest workspace", "Sign in / Guest")
   .replace('edit.endsWith(".py")', "false")
   .replace("Test history", "Execution unavailable in browser edition")
   .replace("Local</span>", "Browser</span>")
   .replace(
     "Bring multiple AI perspectives together in one conversation.",
-    "Private on-device AI · First use downloads up to 760 MB.",
+    "Choose local or authorized cloud AIs in Connected AIs.",
   )
   .replace('btn("repair",', 'btn("repair",');
 s = s.replace(
   "x.errors.map((e)",
   '(x.check&&x.status==="complete"?"<p><b>Arithmetic check</b> "+esc(x.check)+"</p>":"")+x.errors.map((e)',
 );
+s=s.replace("₹0 additional API spending. Only local endpoints are allowed. Provider balances are unknown.","Local models are free to run. Cloud providers may charge; balances are unknown.")
+ .replace('  council();\n}', '  document.querySelector(".budget").textContent = Object.keys(d.models).some(k=>!Object.hasOwn(urls,k)&&d.models[k].enabled)?"Cloud enabled · charges may apply":"₹0 local mode";\n  council();\n}')
+ .replace('>Browser</span></small>', ">' + (Object.hasOwn(urls,k)?\"On-device\":\"Cloud\") + '</span></small>");
 await build({
   stdin: { contents: s, resolveDir: process.cwd() + "/web" },
   bundle: true,

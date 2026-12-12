@@ -16,15 +16,15 @@ const blank = (name) => ({
     versions: [],
   }),
   model = () => ({ enabled: true, calls: 0, tokens: 0, fail: 0, ms: 0 });
-const storageKey = "council-1",
-  store = JSON.parse(localStorage.getItem(storageKey) || "null") || {
+const storageKey = "council-1";
+let store = JSON.parse(localStorage.getItem(storageKey) || "null") || {
     name: "",
     audit: [],
     models: Object.fromEntries(Object.keys(urls).map((k) => [k, model()])),
     projects: { personal: blank("Personal") },
   };
 function persist() {
-  localStorage.setItem(storageKey, JSON.stringify(store));
+  saveWorkspace();
 }
 for (const project of Object.values(store.projects))
   for (const task of Object.values(project.tasks))
@@ -37,6 +37,7 @@ let queue = Promise.resolve(),
   engine,
   current;
 async function infer(k, prompt, limit, x) {
+  if (!Object.hasOwn(urls,k)) return cloudInfer(k,prompt,limit,x);
   if (current !== k) {
     if (engine) await engine.exit();
     current = null;
@@ -228,9 +229,12 @@ async function api(a, b = {}) {
       "Keep one project and stop active tasks first.",
     );
     delete store.projects[pid];
-  } else if (a === "toggle") models[key].enabled = !models[key].enabled;
-  else if (a === "disconnect") delete models[key];
-  else if (a === "enable") models[key] = model();
+  } else if (a === "toggle") {
+    check(models[key], "Unknown model");
+    check(models[key].enabled || Object.hasOwn(urls,key) || cloudKeys.has(key), "Reconnect this provider first");
+    models[key].enabled = !models[key].enabled;
+  } else if (a === "disconnect") { cloudKeys.delete(key); delete models[key]; }
+  else if (a === "enable") { check(Object.hasOwn(urls,key), "Unknown browser model"); models[key] = model(); }
   else if (a === "memory") {
     pr.memory = b.memory;
     pr.version++;
@@ -243,13 +247,15 @@ async function api(a, b = {}) {
       ),
       "Pause the running task first.",
     );
-    let keys = Object.keys(models).filter((k) => models[k].enabled);
+    let keys = Object.keys(models).filter((k) => models[k].enabled && (Object.hasOwn(urls,k) || (b.mode !== "Private" && cloudKeys.has(k))));
     const score = (k) =>
       models[k].fail * 100000 +
       models[k].ms -
       (b.mode === "Builder" && k.endsWith("qwen") ? 50000 : 0);
     keys.sort((a, b) => score(a) - score(b));
     let lead = b.leader || keys[0];
+    const selected = b.mode === "Quick" ? [lead] : keys;
+    if(selected.some(k=>k && !Object.hasOwn(urls,k)) && !confirm("Send this request and shared project context to the selected cloud AI providers? API usage may incur charges. Council makes multiple calls.")) throw Error("Cloud request cancelled");
     check(
       keys.includes(lead) &&
         (!["Smart", "Council"].includes(b.mode) || keys.length >= 2),
@@ -283,7 +289,12 @@ async function api(a, b = {}) {
   } else if (a.startsWith("tasks/")) {
     let [, i, op] = a.split("/"),
       x = pr.tasks[i];
-    if (op === "resume") launch(x, pr);
+    if (op === "resume") {
+      check(x && x.team.every(k=>models[k]?.enabled && (Object.hasOwn(urls,k)||cloudKeys.has(k))), "Reconnect and enable task members before resuming.");
+      check(!Object.values(store.projects).some(p=>Object.values(p.tasks).some(t=>t.status==="running")), "Pause the running task first.");
+      if(x.team.some(k=>!Object.hasOwn(urls,k)) && !confirm("Resume cloud calls? Provider API charges may apply.")) throw Error("Resume cancelled");
+      launch(x, pr);
+    }
     else {
       x.status = op === "pause" ? "paused" : "cancelled";
       x.busy = {};

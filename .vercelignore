@@ -8,3 +8,8 @@
 !vercel.json
 !font-license
 !icon-license
+
+!web/providers.js
+!web/providers.test.mjs
+!api/
+!api/council.mjs
