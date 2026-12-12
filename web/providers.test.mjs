@@ -1,7 +1,8 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import handler from "../api/council.mjs";
+import { GET, POST } from "../api/council.mjs";
+const handler=req=>req.method==="GET"?GET(req):POST(req);
 const req=(body,origin="https://council.test")=>new Request("https://council.test/api/council",{method:"POST",headers:{"Content-Type":"application/json",origin},body:JSON.stringify(body)});
 test("health and validation",async()=>{
  assert.equal((await handler(new Request("https://council.test/api/council"))).status,200);

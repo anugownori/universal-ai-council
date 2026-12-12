@@ -5,7 +5,7 @@ const roots=Object.freeze({
 const output=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 const safeError=status=>({401:"Invalid or expired API key",403:"Provider denied access",404:"Provider endpoint or model not found",402:"Provider requires credits",429:"Provider rate limit reached",400:"Provider rejected the request or model"}[status]||"Provider request failed ("+status+")");
 const request=async(url,headers,body)=>fetch(url,{method:body?"POST":"GET",headers,body:body?JSON.stringify(body):undefined,redirect:"error",signal:AbortSignal.timeout(25000),cache:"no-store"});
-export default async function handler(req){
+async function handler(req){
  if(req.method==="GET")return output({service:"council-provider-relay",version:2,providers:Object.keys(roots)});
  if(req.method!=="POST")return output({error:"Method not allowed"},405);
  const origin=req.headers.get("origin");if(origin&&origin!==new URL(req.url).origin)return output({error:"Cross-origin request denied"},403);
@@ -40,3 +40,6 @@ export default async function handler(req){
   return output({text:content.trim().slice(0,25000),tokens:Number(j.usage?.completion_tokens||j.usage?.output_tokens||0)||0});
  }catch{return output({error:"Provider timed out or could not be reached"},502);}
 }
+
+export const GET = handler;
+export const POST = handler;
