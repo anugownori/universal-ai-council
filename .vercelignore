@@ -13,3 +13,6 @@
 !web/providers.test.mjs
 !api/
 !api/council.mjs
+
+!web/custom-provider.mjs
+!web/custom-provider.test.mjs

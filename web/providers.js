@@ -1,3 +1,4 @@
+import { normalizeCustomBase, normalizeCustomApp, validCustomModel, customRequest } from "./custom-provider.mjs";
 
 const catalog = {
  openai:["ChatGPT / OpenAI","https://platform.openai.com/api-keys","https://chatgpt.com/"],
@@ -76,13 +77,69 @@ async function accountAction(action){
   toast(profileState?"Local account unlocked":"Signed out; guest workspace restored");
  }finally{busyAccount=false;}
 }
+
+function customDefinitions(){return store.customProviders||(store.customProviders={});}
+function customModelKey(id,modelId){return id+"/"+modelId;}
+function customLabel(k){const id=k?.split("/")[0],c=store?.customProviders?.[id];return c?c.name+" · "+k.slice(id.length+1):null;}
+function customCards(){
+ return Object.entries(customDefinitions()).map(([id,c])=>{
+  const k=customModelKey(id,c.modelId),m=store.models[k],authorized=cloudKeys.has(k);
+  let link="";try{const url=normalizeCustomApp(c.app||"");if(url)link=' <a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Open app</a>';}catch{}
+  return '<div class=panel><b>'+esc(c.name)+'</b><small>'+esc(c.modelId)+' · '+(authorized?(m?.enabled?"Enabled":"Disabled"):"Reconnect required")+'</small><small>'+esc(c.base)+'</small>'+row(btn("customedit:"+id,"plug",authorized?"Edit / reconnect":"Reconnect")+link)+ (m?btn("agent:"+k,"orbit","Manage Council membership"):"")+btn("customremove:"+id,"trash","Remove custom AI")+'</div>';
+ }).join("");
+}
+function customSetup(id="",draft={},models=[]){
+ const old=Object.hasOwn(customDefinitions(),id)?customDefinitions()[id]:null;
+ const c={name:"",app:"",base:"",modelId:"",...(old||{}),...draft};
+ const activeId=old?id:"new";
+ popup(old?"Edit custom AI":"Add custom AI",
+ '<p>Connect a new AI that is not in the catalog. Use the provider’s official OpenAI-compatible API base URL and model ID, not its consumer chat webpage. Requests go directly from your browser to that API; it must allow browser CORS access.</p>'+
+ '<input type=hidden id=customId value="'+esc(activeId)+'"><label for=customName>AI / provider name</label><input id=customName maxlength=80 placeholder="My new AI" value="'+esc(c.name)+'">'+
+ '<label for=customApp>Official app website (optional)</label><input id=customApp maxlength=500 placeholder="https://example.com" value="'+esc(c.app)+'">'+
+ '<label for=customBase>API base URL</label><input id=customBase maxlength=500 placeholder="https://api.example.com/v1" value="'+esc(c.base)+'">'+
+ '<label for=customKey>API key (leave blank only for APIs without authentication)</label><input id=customKey type=password autocomplete=off maxlength=2048 placeholder="Provider API key">'+
+ '<label for=customModel>Model ID</label><input id=customModel list=customModels maxlength=180 placeholder="Enter exact model ID" value="'+esc(c.modelId)+'"><datalist id=customModels>'+models.map(m=>'<option value="'+esc(m)+'"></option>').join("")+'</datalist>'+
+ row(btn("customdiscover","search","Discover models")+btn("customsave","plus","Test & connect","primary"))+
+ '<small>Test & connect sends one short test prompt; provider charges may apply. The API key is never saved. Models that require different API formats or consumer-app-only login are not supported by this connector.</small>'+btn("connect","arrow-left","All providers"));
+ $("customKey").value=draft.key??(old?cloudKeys.get(customModelKey(id,old.modelId))||"":"");
+}
+let customBusy=false;
+async function customConnect(discover){
+ if(customBusy)return;
+ const id=$("customId").value,epoch=connectionEpoch,form=$("customBase"),name=$("customName").value.trim(),app=normalizeCustomApp($("customApp").value),base=normalizeCustomBase(form.value),modelId=$("customModel").value.trim(),key=$("customKey").value.trim();
+ if(!name||name.length>80)throw Error("Enter the provider name.");
+ if(!discover&&!validCustomModel(modelId))throw Error("Enter a valid model ID, or discover models first.");
+ if(!discover&&running())throw Error("Pause or finish running tasks before changing connections.");
+ if(!confirm((discover?"Request the model catalog from ":"Send a short test prompt to ")+base+"? Your API key, if provided, will be sent to this exact provider."+(discover?"":" Charges may apply.")))return;
+ customBusy=true;
+ try{
+  $("error").textContent=discover?"Discovering models…":"Testing real chat response…";
+  const result=await customRequest({base,key,action:discover?"models":"chat",model:modelId,prompt:"Reply with a brief acknowledgement.",maxTokens:32});
+  if(epoch!==connectionEpoch||!$("modal").open||$("customBase")!==form)return;
+  if(discover){customSetup(id,{name,app,base,modelId,key},result.models);$("error").textContent=result.models.length?"Models found. Select or type a model ID.":"No models returned. Enter the model ID manually.";return;}
+  if(running())throw Error("A task is running. Pause it before changing connections.");
+  const defs=customDefinitions(),existing=Object.hasOwn(defs,id)?defs[id]:null;
+  const newId=existing?id:"custom-"+crypto.randomUUID(),k=customModelKey(newId,modelId);
+  if(existing&&existing.modelId!==modelId){const old=customModelKey(id,existing.modelId);cloudKeys.delete(old);delete store.models[old];}
+  defs[newId]={name,app,base,modelId};cloudKeys.set(k,key);store.models[k]=store.models[k]||model();store.models[k].enabled=true;
+  leader=direct="";persist();await refresh();providerPanel();toast("Custom AI tested and enabled");
+ }finally{customBusy=false;}
+}
+async function customRemove(id){
+ if(!Object.hasOwn(customDefinitions(),id))throw Error("Unknown custom AI.");
+ if(running())throw Error("Pause or finish running tasks before removing a connection.");
+ if(!confirm("Remove this custom AI? Previous task records are retained."))return;
+ const k=customModelKey(id,customDefinitions()[id].modelId);cloudKeys.delete(k);delete store.models[k];delete customDefinitions()[id];
+ leader=direct="";persist();await refresh();providerPanel();toast("Custom AI removed");
+}
+
 function providerPanel(){
  const local=Object.keys(urls).map(k=>d.models[k]?btn("agent:"+k,"orbit",label(k)+" · "+(d.models[k].enabled?"Enabled":"Disabled")):btn("enable:"+k,"plus","Add "+label(k))).join("");
  const cards=Object.entries(catalog).map(([id,[name,keys,app]])=>{
   const connected=Object.keys(store.models).filter(k=>k.startsWith(id+"/"));
   return '<div class=panel><b>'+esc(name)+'</b><small>'+(connected.some(k=>cloudKeys.has(k))?"API authorized in this tab":"Not authorized in this tab")+'</small>'+connected.map(k=>btn("agent:"+k,"orbit",label(k)+" · "+(cloudKeys.has(k)?(store.models[k].enabled?"Enabled":"Disabled"):"Reconnect"))).join("")+row(btn("provider:"+id,"plug","Connect API")+'<a href="'+app+'" target="_blank" rel="noopener noreferrer">Open official app</a>')+'</div>';
  }).join("");
- popup("Connected AIs",'<p>Choose which models join your Council. Local models are free to run; cloud API calls may cost money. Consumer-app sign-in alone does not grant API access. Private mode uses local models only.</p><h4>On-device models</h4>'+local+'<h4>Cloud AI providers</h4>'+cards+'<div class=panel><b>Perplexity / Microsoft Copilot / GitHub Copilot</b><p>Perplexity models may be available through OpenRouter. Copilot consumer-login connectors are not configured.</p><a href="https://www.perplexity.ai/" target="_blank" rel="noopener noreferrer">Perplexity</a> · <a href="https://copilot.microsoft.com/" target="_blank" rel="noopener noreferrer">Microsoft Copilot</a> · <a href="https://github.com/copilot" target="_blank" rel="noopener noreferrer">GitHub Copilot</a></div>');
+ popup("Connected AIs",'<p>Choose which models join your Council. Local models are free to run; cloud API calls may cost money. Consumer-app sign-in alone does not grant API access. Private mode uses local models only.</p><h4>Custom AIs</h4>'+btn("customnew","plus","Add custom AI","primary")+customCards()+'<h4>On-device models</h4>'+local+'<h4>Cloud AI providers</h4>'+cards+'<div class=panel><b>Perplexity / Microsoft Copilot / GitHub Copilot</b><p>Perplexity models may be available through OpenRouter. Copilot consumer-login connectors are not configured.</p><a href="https://www.perplexity.ai/" target="_blank" rel="noopener noreferrer">Perplexity</a> · <a href="https://copilot.microsoft.com/" target="_blank" rel="noopener noreferrer">Microsoft Copilot</a> · <a href="https://github.com/copilot" target="_blank" rel="noopener noreferrer">GitHub Copilot</a></div>');
 }
 function providerSetup(id,key="",models=[]){
  const item=catalog[id];if(!item)throw Error("Unknown provider");
@@ -125,16 +182,25 @@ async function oauthFinish(){
 }
 async function cloudInfer(k,prompt,limit,x){
  const key=cloudKeys.get(k),i=k.indexOf("/"),provider=k.slice(0,i),name=k.slice(i+1);
- if(!key||!catalog[provider])throw Error("Reconnect "+label(k)+" before running");
+ if(!cloudKeys.has(k))throw Error("Reconnect "+label(k)+" before running");
  if(x.mode==="Private")throw Error("Private mode cannot send cloud requests");
  if(x.status!=="running")throw Error("Paused");
- x.busy[k]="Cloud request";return relay({action:"chat",provider,key,model:name,prompt,maxTokens:limit});
+ x.busy[k]="Cloud request";
+ if(Object.hasOwn(customDefinitions(),provider)){
+  const c=customDefinitions()[provider];if(c.modelId!==name)throw Error("Reconnect the custom model.");
+  return customRequest({base:c.base,key,action:"chat",model:name,prompt,maxTokens:limit});
+ }
+ if(!catalog[provider])throw Error("Unknown provider.");
+ return relay({action:"chat",provider,key,model:name,prompt,maxTokens:limit});
 }
 async function providerAction(a,v){
  if(a==="connect"||a==="mcp"){providerPanel();return true;}
  if(a==="account"){accountPanel();return true;}
  if(a==="settings"){popup("Workspace settings","<p>Local workspace, optional cloud providers. Keys are session-only. Private mode stays on device.</p>"+btn("account","user","Sign in / account")+btn("connect","plug","Connected AIs")+btn("audit","history","Activity log")+btn("delete","trash","Delete current project"));return true;}
  if(["profilelogin","profilecreate","profileout"].includes(a)){await accountAction(a);return true;}
+ if(a==="customnew"||a==="customedit"){customSetup(v);return true;}
+ if(a==="customdiscover"||a==="customsave"){await customConnect(a==="customdiscover");return true;}
+ if(a==="customremove"){await customRemove(v);return true;}
  if(a==="provider"){providerSetup(v);return true;}
  if(a==="discovercloud"||a==="addcloud"){await connectCloud(v,a==="discovercloud");return true;}
  if(a==="oauthstart"){await oauthStart();return true;}

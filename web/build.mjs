@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { execFileSync } from "node:child_process";
-execFileSync(process.execPath, ["--test","web/providers.test.mjs"], {stdio:"inherit"});
+execFileSync(process.execPath, ["--test","web/providers.test.mjs","web/custom-provider.test.mjs"], {stdio:"inherit"});
 import { build } from "esbuild";
 fs.mkdirSync("dist/static", { recursive: true });
 fs.cpSync("static", "dist/static", { recursive: true });
@@ -59,6 +59,7 @@ s = s.replace(
 s=s.replace("₹0 additional API spending. Only local endpoints are allowed. Provider balances are unknown.","Local models are free to run. Cloud providers may charge; balances are unknown.")
  .replace('  council();\n}', '  document.querySelector(".budget").textContent = Object.keys(d.models).some(k=>!Object.hasOwn(urls,k)&&d.models[k].enabled)?"Cloud enabled · charges may apply":"₹0 local mode";\n  council();\n}')
  .replace('>Browser</span></small>', ">' + (Object.hasOwn(urls,k)?\"On-device\":\"Cloud\") + '</span></small>");
+s=s.replace('const label = (k) =>','const label = (k) => customLabel(k) ||');
 await build({
   stdin: { contents: s, resolveDir: process.cwd() + "/web" },
   bundle: true,
